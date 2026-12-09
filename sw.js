@@ -2,7 +2,7 @@
 // Service Worker for Memoria
 // Caches core assets for offline use and updates cache when version changes.
 
-const CACHE_NAME = 'memoria-cache-v1';
+const CACHE_NAME = 'memoria-cache-v2';
 
 const CORE_ASSETS = [
   './',
@@ -21,9 +21,9 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
+  
 });
 
 self.addEventListener('activate', (event) => {
@@ -31,20 +31,20 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key.startsWith('memoria-cache-') && key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(req).then((cachedRes) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(req)).then((cachedRes) => {
       if (cachedRes) return cachedRes;
 
       return fetch(req)
@@ -65,8 +65,9 @@ self.addEventListener('fetch', (event) => {
             req.mode === 'navigate' ||
             ((req.headers.get('accept') || '').includes('text/html'))
           ) {
-            return caches.match('./index.html');
+            return caches.open(CACHE_NAME).then(cache => cache.match('./index.html'));
           }
+          return Response.error();
         });
     })
   );
