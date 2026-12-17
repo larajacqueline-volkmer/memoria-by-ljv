@@ -2,7 +2,7 @@
 // Service Worker for Memoria
 // Caches core assets for offline use and updates cache when version changes.
 
-const CACHE_NAME = 'memoria-cache-v2';
+const CACHE_NAME = 'memoria-cache-v3';
 
 const CORE_ASSETS = [
   './',
